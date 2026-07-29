@@ -1,6 +1,6 @@
 # Roadmap — PI-Foundry
 
-## v0.1 (actual — liberada)
+## v0.1 — Bridge + RAG (liberada)
 
 - ✅ Bridge: Relay (HTTP+WS), Foundry module (browser), PI extension (4 tools)
 - ✅ RAG: LanceDB + Transformers.js local embeddings (384-dim)
@@ -13,152 +13,193 @@
 
 ---
 
-## v0.2 — GraphRAG integration (Graphify + RAG)
+## v0.2 — GraphRAG + Animation Effects (liberada)
+
+- ✅ Graphify integration: 2,133 nodes, 5,264 edges, 138 communities (6 módulos)
+- ✅ `foundry_query_graph` tool (5ª tool del agente)
+- ✅ `set_animation_effect` handler — Active Effects controlando Sequencer
+- ✅ Múltiples animaciones por efecto (array config, un toggle)
+- ✅ Active Effect lifecycle hooks (create/update/delete + createToken auto-play)
+- ✅ `play_animation` fixes: `.name()` antes de `.persist()`, `attachTo`, `stop`
+- ✅ `knowledge/playbook.md` — 493 líneas, 15 secciones, indexado en RAG
+- ✅ `scripts/build-graph.sh` + `scripts/watch-graph.sh`
+- ✅ HTML interactivo del grafo (vis-network)
+- ✅ Boot Protocol actualizado con Graphify query (step 4)
+
+---
+
+## v0.3 — Handlers de mundo + mecánicas de combate
 
 ### Objetivo
 
-Combinar entendimiento estructural (Graphify) con búsqueda semántica (RAG)
-para que el agente tenga tanto el mapa de relaciones como la búsqueda
-por significado.
+Expandir el vocabulario de comandos para cubrir creación de escenas,
+mecánicas de combate automatizadas, y ejecución de macros programáticas.
 
-### Componentes nuevos
+### Handlers nuevos
 
-#### 1. Graphify sobre módulos de Foundry
+| Handler | Descripción | Dependencias |
+|---|---|---|
+| `create_scene` | Crear escenas con dimensions, grid, background | core |
+| `create_tile` | Colocar tiles con triggers | Monk's Active Tile Triggers |
+| `tag_tokens` | Etiquetar tokens via Tagger para agrupación lógica | Tagger |
+| `roll_attack` | Ejecutar ataque via MidiQOL workflow (roll + damage + effects) | MidiQOL |
+| `apply_effect` | Aplicar Active Effect a actor (DAE + Active Auras) | DAE, ActiveAuras |
+| `create_macro` | Crear macros de Foundry programáticamente | core |
+| `play_sound` | Reproducir sonido via Sequencer o PSFX | Sequencer |
+| `roll_save` | Forzar salvación de un actor (STR/DEX/CON/INT/WIS/CHA) | core |
+| `teleport_token` | Teletransportar token a coordenadas o junto a otro token | core |
 
-```
-graphify /path/to/foundryuserdata/Data/modules/ --mode deep
-```
+### Mecánica: Cosecha de Memoria (caso de uso)
 
-- AST extraction de todos los bundles JS (sin LLM, gratis)
-- Community detection agrupa funcionalidad relacionada
-- God nodes identifican clases críticas (ej: Workflow en MidiQOL)
-- Surprising connections detectan dependencias cross-module
-- Output: `graphify-out/graph.json` + `GRAPH_REPORT.md`
+La Guadaña Mnémica (NPC creado en v0.2) necesita una macro que:
+1. Acierta con Hoja Psicoquinética → `roll_attack`
+2. Target salva INT → `roll_save`
+3. Si falla, aplica uno de 3 efectos → `apply_effect` (reflejos/conjuros/entrenamiento robados)
+4. Guadaña gana 10 temp HP → `apply_effect` (temp HP)
+5. Guadaña teletransporta erráticamente → `teleport_token` (1d6 dirección, 1d6×5 ft distancia)
 
-#### 2. Graphify sobre knowledge/ curado
+Esto requiere `create_macro` para generar la macro y `run_macro` para ejecutarla.
 
-```
-graphify pi-foundry/knowledge/ --mode deep
-```
+### Mecánica: Saving throw en aura proximity
 
-- Grafo de los 12 archivos curados
-- Detecta relaciones entre conceptos documentados
-- Ej: "Sequencer.effect() se relaciona con JB2A assets"
+Investigado en v0.2 via GraphRAG. 3 enfoques identificados:
 
-#### 3. Nueva tool: `foundry_query_graph`
+1. **Active Auras + DAE @Call macro** (recomendado)
+   - Active Auras detecta token que entra en rango
+   - DAE `@Call[macroName,1]` ejecuta macro que hace `roll_save`
+   - Si falla, `apply_effect` aplica stun/damage
 
-PI extension registra una 5ª tool:
+2. **Foundry hook + MidiQOL findNearby**
+   - Hook `updateToken` → `MidiQOL.findNearby()` detecta tokens en rango
+   - Macro ejecuta save + effect
 
-```typescript
-pi.registerTool({
-  name: "foundry_query_graph",
-  description: "Structural query over Foundry modules knowledge graph (Graphify)",
-  parameters: Type.Object({
-    query: Type.String(),        // pregunta natural
-    mode: Type.Optional(Type.Union([
-      Type.Literal("bfs"),       // broad traversal
-      Type.Literal("dfs"),       // deep path tracing
-    ])),
-    budget: Type.Optional(Type.Number()),  // max tokens
-  }),
-  // → llama a `graphify query "<query>"` via bash
-});
-```
-
-#### 4. Graphify `--watch` sobre modules/
-
-Auto-rebuild del grafo cuando el usuario instala/actualiza módulos.
-Se integra con el Learning Protocol:
-
-```
-sync_modules detecta módulo nuevo
-  → analyze_module extrae API surface (igual que antes)
-  → Graphify --update reconstruye el grafo incrementalmente
-  → Agent consulta el grafo para entender relaciones estructurales
-  → index_knowledge persiste en RAG (igual que antes)
-```
-
-#### 5. Boot Protocol actualizado
-
-```
-1. foundry_ping
-2. foundry_list_modules
-3. foundry_execute("sync_modules")
-4. foundry_query_graph("What are the god nodes and communities?")  ← NUEVO
-5. Para módulos desconocidos: Learning Protocol + Graphify --update
-6. foundry_search_docs para cada módulo (RAG semántico)
-```
-
-### Flujo del agente con GraphRAG
-
-```
-Usuario: "Crea un encuentro con animaciones de fireball"
-
-Agente:
-  1. foundry_search_docs("Sequencer fireball animation")     → RAG semántico
-     → devuelve texto: "new Sequence().effect().file(...)"
-  
-  2. foundry_query_graph("What calls Sequencer.effect()?")    → Graphify estructural
-     → devuelve: Automated Animations → Sequencer.effect()
-     → devuelve: JB2A → file assets usados por Sequencer
-  
-  3. foundry_search_docs("JB2A fireball asset path")         → RAG semántico
-     → devuelve: "Library/3rd_Level/Fireball/"
-  
-  4. foundry_execute("play_animation", { ... })              → ejecución
-```
-
-### Problemas a resolver
-
-| Problema | Solución propuesta |
-|---|---|
-| Bundles JS minificados pueden no parsear bien | Testear con MidiQOL (1.7MB). Si falla, usar `--mode deep` o pre-process con prettier |
-| Graphify es Python, RAG es Node.js | Servicios separados, cada uno en su proceso. Graphify via CLI/bash |
-| Costo de tokens (semantic extraction) | AST extraction de código es gratis (sin LLM). Solo docs/papers usan LLM |
-| Grafo grande (38 módulos) | Graphify tiene community detection + aggregación para >5000 nodos |
-| Mantener grafo actualizado | `--update` incremental + `--watch` auto-rebuild |
+3. **Active Auras + midi-qol save flags**
+   - Configurar flags de midi-qol en el aura effect
+   - MidiQOL maneja el save automáticamente
 
 ### Archivos nuevos/modificados
 
 | Archivo | Acción |
 |---|---|
-| `extension/index.ts` | Añadir tool `foundry_query_graph` |
-| `scripts/build-graph.sh` | Script que corre Graphify sobre modules/ y knowledge/ |
-| `scripts/watch-graph.sh` | Script con `--watch` para auto-rebuild |
-| `skill/foundry-encounter/SKILL.md` | Actualizar Boot Protocol con Graphify query |
-| `knowledge/graphify-integration.md` | Documentar cómo usar el grafo estructural |
-| `INSTALL.md` | Añadir prerrequisito: Graphify instalado |
-| `INSTALL-WINDOWS.md` | Mismo para Windows |
-
-### Dependencias nuevas
-
-- `graphify` (Python): `uv tool install graphifyy` o `pip install graphifyy`
-- Opcional: `GEMINI_API_KEY` para semantic extraction de docs (no requerido para código)
-
----
-
-## v0.3 — Handlers adicionales (futuro)
-
-- `create_scene`: crear escenas con tiles, walls, lighting
-- `create_tile`: colocar tiles con triggers (Monk's Active Tiles)
-- `tag_tokens`: etiquetar tokens via Tagger
-- `roll_attack`: ejecutar ataque via MidiQOL workflow
-- `apply_effect`: aplicar Active Effect via DAE
-- `create_macro`: crear macros de Foundry programáticamente
-- `play_sound`: reproducir sonido via PSFX o Sequencer
+| `module/scripts/handlers/create-scene.mjs` | Nuevo handler |
+| `module/scripts/handlers/create-tile.mjs` | Nuevo handler |
+| `module/scripts/handlers/tag-tokens.mjs` | Nuevo handler |
+| `module/scripts/handlers/roll-attack.mjs` | Nuevo handler |
+| `module/scripts/handlers/apply-effect.mjs` | Nuevo handler |
+| `module/scripts/handlers/create-macro.mjs` | Nuevo handler |
+| `module/scripts/handlers/play-sound.mjs` | Nuevo handler |
+| `module/scripts/handlers/roll-save.mjs` | Nuevo handler |
+| `module/scripts/handlers/teleport-token.mjs` | Nuevo handler |
+| `extension/index.ts` | Registrar nuevos comandos en schemas |
+| `knowledge/playbook.md` | Nuevas recetas |
 
 ---
 
-## v0.4 — Multi-world & multi-GM (futuro)
+## v0.4 — Multi-world & multi-GM
 
-- Routing por worldId en relay
-- Soporte múltiples GMs conectados simultáneamente
-- Aislamiento de knowledge por world
+### Objetivo
+
+Soportar múltiples mundos y múltiples GMs conectados simultáneamente,
+con aislamiento de conocimiento por mundo.
+
+### Componentes
+
+- **Routing por worldId en relay**: el relay mantiene un mapa de conexiones WS activas, identificadas por `{ worldId, userId }`. Cada comando se enruta al GM correcto.
+- **Multi-GM**: múltiples GMs pueden conectarse al mismo mundo. El relay hace broadcast a todos los GMs del mismo mundo para operaciones de lectura, y usa el primero disponible para operaciones de escritura.
+- **Aislamiento de knowledge por world**: cada mundo tiene su propio namespace en LanceDB. El RAG indexa con `metadata.worldId` y filtra búsquedas por mundo.
+- **World detection automático**: el módulo pi-bridge reporta su `worldId` en el handshake. El relay lo usa para enrutar.
+
+### Archivos nuevos/modificados
+
+| Archivo | Acción |
+|---|---|
+| `relay/server.mjs` | Routing por worldId, multi-GM broadcast |
+| `rag/server.mjs` | Filtro por worldId en búsquedas |
+| `module/scripts/bridge-client.mjs` | Reportar worldId en handshake |
+| `config/relay-config.json` | Config multi-world |
 
 ---
 
-## v0.5 — Re-indexing pipeline (futuro)
+## v0.5 — Re-indexing pipeline
 
-- Webhook/watcher sobre Foundry docs directory
-- Auto-reingesta cuando Foundry actualiza
-- Version detection: re-indexar solo si la versión cambió
+### Objetivo
+
+Mantener el RAG y el grafo Graphify actualizados automáticamente cuando
+Foundry se actualiza o se instalan nuevos módulos.
+
+### Componentes
+
+- **Watcher sobre Foundry docs directory**: `chokidar` o `inotifywait` detecta cambios en `foundryuserdata/Data/modules/`
+- **Version detection**: comparar versión de Foundry y de módulos con un manifest guardado. Re-indexar solo si cambió.
+- **Auto-reingesta RAG**: cuando se detecta un módulo nuevo/actualizado, correr `analyze_module` + `index_knowledge` automáticamente.
+- **Graphify --update incremental**: reconstruir solo los nodos del módulo cambiado, no el grafo completo.
+- **Webhook opcional**: endpoint HTTP en el relay para triggerar re-index desde Foundry hooks (ej: `onModuleInstall`).
+
+### Archivos nuevos/modificados
+
+| Archivo | Acción |
+|---|---|
+| `scripts/watch-foundry.sh` | Watcher con inotifywait |
+| `rag/reindex.mjs` | Pipeline de re-indexación |
+| `scripts/build-graph.sh` | Modo `--update` incremental (ya soportado) |
+| `module/scripts/hooks/on-module-install.mjs` | Hook de Foundry |
+
+---
+
+## v0.6 — Combat automation & encounter builder
+
+### Objetivo
+
+Automatizar combates completos: initiativa, turn management, reacciones,
+y construcción de encuentros balanceados.
+
+### Componentes
+
+- **`roll_initiative`**: tirar iniciativa para todos los tokens en la escena
+- **`next_turn` / `prev_turn`**: avanzar turnos con triggers (ej: aura effects al iniciar turno)
+- **`balance_encounter`**: calcular dificultad de encuentro (CR vs party level) usando DMG rules
+- **`spawn_encounter`**: spawn de monstruos desde una receta JSON (grupos, posiciones, escalado)
+- **Combat tracker integration**: sincronizar con el combat tracker de Foundry
+- **Reaction management**: trackear reacciones usadas por turno (para Cosecha de Memoria)
+
+### Encuentros pregenerados
+
+- `encounters/goblin-ambush.json` — 6 goblins + 1 hobgoblin, escalado a party level
+- `encounters/mnemonic-scythe.json` — La Guadaña Mnémica + adds
+- `encounters/dragon-lair.json` — dragon + lair actions + legendary actions
+
+---
+
+## v0.7 — Web dashboard & monitoring
+
+### Objetivo
+
+Dashboard web para monitorear y controlar el agente sin terminal.
+
+### Componentes
+
+- **Dashboard HTTP** (servido por el relay en `/dashboard`):
+  - Estado de servicios (relay, RAG, Graphify)
+  - Logs en vivo (audit log + RAG queries)
+  - Estadísticas: comandos ejecutados, latencia, tokens consumidos
+  - Grafo Graphify embebido (iframe al `graph.html`)
+- **Control panel**:
+  - Botón "Re-index RAG"
+  - Botón "Rebuild graph"
+  - Toggle modules on/off
+  - Gestión de knowledge files
+- **Auth**: misma HMAC que el relay, sesión con cookie
+
+---
+
+## Timeline estimado
+
+| Versión | Estado | Enfoque |
+|---|---|---|
+| v0.1 | ✅ Liberada | Bridge + RAG + auto-learning |
+| v0.2 | ✅ Liberada | GraphRAG + Animation Effects + Playbook |
+| v0.3 | 🔜 Próxima | Handlers de mundo + mecánicas de combate |
+| v0.4 | 📋 Planeada | Multi-world & multi-GM |
+| v0.5 | 📋 Planeada | Re-indexing automático |
+| v0.6 | 💡 Concepto | Combat automation & encounter builder |
+| v0.7 | 💡 Concepto | Web dashboard & monitoring |
