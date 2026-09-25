@@ -97,6 +97,9 @@ const COMMAND_NAMES = [
   "index_knowledge",
   "play_animation",
   "set_animation_effect",
+  "create_aura_effect",
+  "add_on_hit_effect",
+  "create_world_items",
 ] as const;
 
 export default function foundryExtension(pi: ExtensionAPI) {

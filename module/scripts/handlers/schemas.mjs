@@ -242,6 +242,133 @@ export const SCHEMAS = {
     },
   },
 
+  // ─── Crear aura effect (ActiveAuras + MidiQOL OverTime) ───
+  create_aura_effect: {
+    type: "object",
+    required: ["actorId", "name", "radius"],
+    properties: {
+      actorId: { type: "string" },
+      name: { type: "string" },
+      radius: { type: "number" },
+      targets: { type: "string" }, // Enemy|Allies|All
+      saveAbility: { type: "string" }, // int|dex|con|str|wis|cha
+      saveDC: { type: "number" },
+      damageRoll: { type: "string" },
+      damageType: { type: "string" },
+      saveCount: { type: "number" },
+      turn: { type: "string" }, // start|end
+      changes: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            key: { type: "string" },
+            value: { type: "string" },
+            mode: { type: "number" },
+            priority: { type: "number" },
+          },
+        },
+      },
+      ignoreSelf: { type: "boolean" },
+      wallsBlock: { type: "boolean" },
+      description: { type: "string" },
+      icon: { type: "string" },
+      // Animation shorthand
+      file: { type: "string" },
+      tint: { type: "string" },
+      scale: { type: "number" },
+      persist: { type: "boolean" },
+      attachTo: { type: "boolean" },
+      belowTokens: { type: "boolean" },
+    },
+  },
+
+  // ─── Añadir efecto on-hit (MidiQOL onUseMacros) ────────────
+  add_on_hit_effect: {
+    type: "object",
+    required: ["actorId", "saveAbility", "saveDC", "condition"],
+    properties: {
+      actorId: { type: "string" },
+      itemName: { type: "string" },
+      itemId: { type: "string" },
+      saveAbility: { type: "string" },
+      saveDC: { type: "number" },
+      condition: { type: "string" },
+      durationRounds: { type: "number" },
+      macroName: { type: "string" },
+      damageRoll: { type: "string" },
+      damageType: { type: "string" },
+      pass: { type: "string" },
+    },
+  },
+
+  // ─── Crear items a nivel mundo ─────────────────────────────
+  create_world_items: {
+    type: "object",
+    required: ["items"],
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["name", "type"],
+          properties: {
+            name: { type: "string" },
+            type: { type: "string" },
+            systemData: { type: "object" },
+            description: { type: "string" },
+            img: { type: "string" },
+            quantity: { type: "number" },
+            weight: { type: "number" },
+            price: { type: "number" },
+            rarity: { type: "string" },
+            effects: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["name", "changes"],
+                properties: {
+                  name: { type: "string" },
+                  icon: { type: "string" },
+                  transfer: { type: "boolean" },
+                  changes: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["key", "value"],
+                      properties: {
+                        key: { type: "string" },
+                        value: { type: "string" },
+                        mode: { type: "number" },
+                        priority: { type: "number" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            castActivities: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["name", "spellName"],
+                properties: {
+                  name: { type: "string" },
+                  spellName: { type: "string" },
+                  saveDC: { type: "number" },
+                  level: { type: "number" },
+                  uses: { type: "number" },
+                  recovery: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+      folder: { type: "string" },
+    },
+  },
+
   // ─── Unsafe eval (escape hatch, deshabilitado por defecto) ───
   "unsafe.eval": {
     type: "object",

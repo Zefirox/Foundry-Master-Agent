@@ -20,6 +20,9 @@ import { analyzeModule } from "./analyze-module.mjs";
 import { indexKnowledge } from "./index-knowledge.mjs";
 import { playAnimation } from "./play-animation.mjs";
 import { setAnimationEffect } from "./set-animation-effect.mjs";
+import { createAuraEffect } from "./create-aura-effect.mjs";
+import { addOnHitEffect } from "./add-on-hit-effect.mjs";
+import { createWorldItems } from "./create-world-items.mjs";
 
 export const handlers = {
   ping,
@@ -37,5 +40,8 @@ export const handlers = {
   index_knowledge: indexKnowledge,
   play_animation: playAnimation,
   set_animation_effect: setAnimationEffect,
+  create_aura_effect: createAuraEffect,
+  add_on_hit_effect: addOnHitEffect,
+  create_world_items: createWorldItems,
   "unsafe.eval": unsafeEval,
 };
